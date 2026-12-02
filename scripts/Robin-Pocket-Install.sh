@@ -1,0 +1,307 @@
+#!/usr/bin/env bash
+# Pocket Dots dashboard-only integration for Robin / Hyprland Lua.
+# Upstream GPL-3.0 shell; pinned revision; never run upstream install.sh.
+set -Eeuo pipefail
+umask 077
+rev=f1480297f2f7b2f806675ee362fbecc5218d5a9a
+base="$HOME/.local/share/robin-pocket"
+state="$HOME/.local/state/robin-pocket"
+launcher="$HOME/.local/bin/robin-pocket"
+conf="$HOME/.config/hypr/hyprland.lua"
+hook="$HOME/.config/hypr/robin-pocket-dashboard.lua"
+action="${1:-install}"
+[[ "$action" == install || "$action" == uninstall ]] || { echo "Usage: bash $0 [install|uninstall]"; exit 2; }
+[[ "$EUID" != 0 ]] || { echo 'Run as your normal user, not root.'; exit 1; }
+for cmd in python3 hyprctl; do command -v "$cmd" >/dev/null || { echo "Missing $cmd"; exit 1; }; done
+mkdir -p "$state"
+if [[ "$action" == uninstall ]]; then
+    [[ ! -x "$launcher" ]] || "$launcher" stop || true
+    python3 - "$conf" <<'PY'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])
+s=p.read_text()
+mark='-- ROBIN POCKET DASHBOARD (managed)\ndofile(os.getenv("HOME") .. "/.config/hypr/robin-pocket-dashboard.lua")\n'
+if mark in s:
+    p.write_text(s.replace(mark,'',1))
+PY
+    if [[ -f "$hook" ]]; then mv "$hook" "$state/disabled-hook-$(date +%s).lua"; fi
+    if [[ -f "$state/key" ]]; then
+      key=$(cat "$state/key")
+      hyprctl eval "hl.unbind(\"$key\")" >/dev/null || true
+      mv "$state/key" "$state/disabled-key-$(date +%s)"
+    fi
+    echo 'Pocket dashboard disabled. Source and settings retained for recovery.'
+    exit 0
+fi
+[[ -f "$conf" ]] || { echo 'Expected Lua Hyprland config missing; no changes made.'; exit 1; }
+[[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" && -n "${WAYLAND_DISPLAY:-}" ]] || { echo 'Run this from your Hyprland desktop terminal.'; exit 1; }
+for cmd in git qs; do command -v "$cmd" >/dev/null || { echo "Missing $cmd"; exit 1; }; done
+# Install only missing isolated dashboard utilities. No blanket -Syu, services or drivers.
+missing=()
+for pair in jq:jq brightnessctl:brightnessctl cava:cava; do
+    cmd="${pair%%:*}"; pkg="${pair#*:}"
+    command -v "$cmd" >/dev/null || missing+=("$pkg")
+done
+if command -v fc-list >/dev/null && ! fc-list : family | grep -Ei 'JetBrains[[:space:]]*Mono Nerd Font' >/dev/null; then
+    missing+=(ttf-jetbrains-mono-nerd)
+fi
+if (( ${#missing[@]} )); then
+    echo "Dashboard-only dependencies: ${missing[*]}"
+    sudo pacman -S --needed "${missing[@]}"
+fi
+mkdir -p "$base" "$HOME/.local/bin"
+exec 9>"$state/install.lock"
+flock 9
+stage=$(mktemp -d "$base/.stage.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+echo 'Fetching pinned Pocket Dots Quickshell source (not its system installer)...'
+git -C "$stage" init -q repo
+git -C "$stage/repo" remote add origin https://github.com/diegoMalagrida/pocket-dots.git
+git -C "$stage/repo" config core.sparseCheckout true
+git -C "$stage/repo" config core.sparseCheckoutCone false
+printf '/home/.config/quickshell/\n/home/.config/quickshell-rice.json\n/LICENSE\n' >"$stage/repo/.git/info/sparse-checkout"
+git -C "$stage/repo" fetch --depth=1 --filter=blob:none origin "$rev"
+git -C "$stage/repo" checkout -q --detach FETCH_HEAD
+[[ "$(git -C "$stage/repo" rev-parse HEAD)" == "$rev" ]] || exit 1
+mkdir -p "$stage/runtime/.config" "$stage/runtime/.cache/quickshell" "$stage/runtime/.cache/wal" "$stage/runtime/.local/bin"
+cp -a "$stage/repo/home/.config/quickshell" "$stage/runtime/.config/quickshell"
+cp "$stage/repo/LICENSE" "$stage/runtime/LICENSE.upstream"
+cp "$stage/repo/home/.config/quickshell-rice.json" "$stage/runtime/.config/quickshell-rice.json"
+export POCKET_STAGE="$stage/runtime"
+python3 - <<'POCKET_PATCH'
+from pathlib import Path
+import json, os, re
+home=Path(os.environ["POCKET_STAGE"])
+root=home/".config/quickshell"
+def edit(name, fn):
+    p=root/name
+    old=p.read_text()
+    new=fn(old)
+    if old == new: raise RuntimeError(f"No planned patch applied: {name}")
+    p.write_text(new)
+def replace(s,a,b):
+    if a not in s: raise RuntimeError("Upstream anchor missing: "+a[:120])
+    return s.replace(a,b,1)
+# All upstream file/config helper paths are redirected into our private tree.
+# Do NOT change actual HOME or XDG_RUNTIME_DIR: PipeWire and Hyprland must keep
+# their real sockets.
+for p in root.rglob("*.qml"):
+    s=p.read_text()
+    p.write_text(s.replace('Quickshell.env("HOME")','Quickshell.env("ROBIN_POCKET_HOME")'))
+# Only the central Quickshell surface is instantiated.
+(root/"shell.qml").write_text('//@ pragma ShellId robin-pocket-dashboard\nimport Quickshell\nScope { TopShell {} }\n')
+def top(s):
+    s=replace(s,'["launcher", "power", "network", "bluetooth",','["control", "launcher", "power", "network", "bluetooth",')
+    a=s.index('    GlobalShortcut { name: "notch"')
+    b=s.index('    // ═══════════════════════ la ventana',a)
+    s=s[:a]+'''    IpcHandler {
+        target: "robinPocket"
+        function status(): string { return ShellState.panel; }
+        function toggle(): void {
+            if (ShellState.open) ShellState.closePanel();
+            else ShellState.togglePanel("control");
+        }
+        function show(): void { if (!ShellState.open) ShellState.togglePanel("control"); }
+        function hide(): void { ShellState.closePanel(); }
+        function stop(): void { Qt.quit(); }
+    }
+
+'''+s[b:]
+    s=replace(s,'modelData.name === ShellState.focusedMon','modelData.name === (ShellState.focusedScreen ? ShellState.focusedScreen.name : ShellState.focusedMon)')
+    s=replace(s,'exclusiveZone: Config.reserveSpace ? root.barH : 0','exclusiveZone: 0')
+    s=replace(s,'WlrLayershell.namespace: "quickshell:bar"','WlrLayershell.namespace: "robin-pocket-dashboard"')
+    s=replace(s,'mask: win.fsHidden ? nothing : shellRegion','mask: win.fsHidden || !ShellState.open || !win.primary ? nothing : shellRegion')
+    s=replace(s,'                Region { item: leftGroup; intersection: Intersection.Combine }\n','')
+    s=replace(s,'                Region { item: rightGroup; intersection: Intersection.Combine }\n','')
+    s=replace(s,'IdleInhibitor { window: win; enabled: ShellState.caffeine && win.primary }','// Robin: idle inhibition stays with the existing session manager.')
+    s=replace(s,'opacity: 1 - win.fsProg','opacity: (1 - win.fsProg) * summonProgress\n                property real summonProgress: win.primary && ShellState.open ? 1 : 0\n                Behavior on summonProgress { NumberAnimation { duration: ShellState.open ? 140 : 360; easing.type: Easing.OutCubic } }')
+    # Do not instantiate a second system tray or the side-bar widgets at all.
+    s=replace(s,'import Quickshell.Services.SystemTray\n','')
+    a=s.index('                // ══════════════ barra: izquierda')
+    b=s.index('                // ══════════════ la burbuja satélite',a)
+    s=s[:a]+s[b:]
+    s=replace(s,'id: bubble\n','id: bubble\n                    enabled: false\n')
+    s=replace(s,'opacity: reveal','opacity: 0')
+    # The full surface sits below any existing reserved bar; its masked region
+    # contains only the animated original central island.
+    return s
+edit("TopShell.qml",top)
+def config(s):
+    s=replace(s,'function applyEffects() { debounce.restart(); }','function applyEffects() { /* existing Hyprland effects are not managed here */ }')
+    s=replace(s,'property bool batteryAllowIdle: true','property bool batteryAllowIdle: false')
+    return s
+edit("Config.qml",config)
+edit("Appearance.qml",lambda s: replace(s,'readonly property string font: "JetBrains Mono Nerd Font"','readonly property string font: Quickshell.env("ROBIN_POCKET_ICON_FONT") || "JetBrainsMono Nerd Font"'))
+def energy(s):
+    for name in ('apply','syncDesktop','refresh'):
+        s=replace(s,f'function {name}() {{',f'function {name}() {{ return; // Robin: keep power controls external\n')
+    return s
+edit("Energy.qml", energy)
+def state(s):
+    a=s.index('    NotificationServer {')
+    b=s.index('    // `lastNotif`',a)
+    s=s[:a]+'    QtObject { id: notifServer; property var trackedNotifications: null }\n\n'+s[b:]
+    s=replace(s,'property bool caffeine: true','property bool caffeine: false')
+    s=replace(s,'function updateBatteryIdle() {','function updateBatteryIdle() { return; // Never modify idle behavior.\n')
+    s=replace(s,'function flash(kind, ms) {','function flash(kind, ms) { return; // Summon-only: keep automatic OSDs external.\n')
+    s=replace(s,'function togglePanel(name) {','function togglePanel(name) {\n        if (["control","network","bluetooth","system","calendar"].indexOf(name) < 0) return;')
+    s=replace(s,'onTriggered: Quickshell.execDetached([root.home + "/.config/hypr/awww-hotplug.sh"])','onTriggered: {}')
+    s=replace(s,'function githubRefresh() {','function githubRefresh() { return;\n')
+    s=replace(s,'function pokeTeamSync(): void {','function pokeTeamSync(): void { return;\n')
+    s=replace(s,'function pokeTeamRefresh(): void {','function pokeTeamRefresh(): void { return;\n')
+    s=replace(s,'onTriggered: if (!pacmanProc.running) pacmanProc.running = true','onTriggered: {}')
+    s=replace(s,'if (String(ev.name) === "configreloaded")\n                readingReapply.restart();','if (false) readingReapply.restart();')
+    s=replace(s,'readingProc.command = [root.readingTool, "status"];\n            readingProc.running = true;','// External reading mode is not polled.')
+    for name in ('remoteModeProbe','pokeThemeProbe','promptEnvProbe'):
+        a=s.index('id: '+name); b=s.index('running: true',a)
+        s=s[:b]+s[b:].replace('running: true','running: false',1)
+    # No network calls for the unrelated weather and contribution cards.
+    s=replace(s,'if (!weatherProc.running)\n                weatherProc.running = true;','return;')
+    s=replace(s,'onTriggered: if (!weatherProc.running) weatherProc.running = true','onTriggered: {}')
+    return s
+edit("ShellState.qml",state)
+def control(s):
+    # Remove only unsupported quick toggles, not the original control layout.
+    for idx in (2,3,4,5,6):
+        pattern=r'(?m)^                Toggle \{\n[^\n]*idx: '+str(idx)+r'\b[\s\S]*?^                \}\n'
+        s,n=re.subn(pattern,'',s,count=1)
+        if n!=1: raise RuntimeError(f"Toggle {idx} not found")
+    s=replace(s,'columns: 5','columns: 3')
+    s=replace(s,'            PokeTeamStrip {}','            // Desktop companion is not installed.')
+    s=replace(s,'id: githubLink','id: githubLink\n                    visible: false')
+    a=s.index('            // ---- weather + system')
+    b=s.index('            // ---- the two doors:',a)
+    s=s[:a]+s[b:]
+    # Use upstream calendar in the right column rather than competing for the
+    # notification D-Bus name. A calendar fits this original column width.
+    index=s.index('        // ══════════════════ derecha: notificaciones')
+    s=s[:index]+'''        CalendarPanel {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+    }
+}
+'''
+    return s
+edit("ControlPanel.qml",control)
+def notch(s):
+    for name in ("launcher","overview","power","github","poke"):
+        pattern=r'(?m)^    NotchLayer \{\n        anchors.fill: parent\n        active: root.mode === "'+name+r'"[\s\S]*?^    \}\n'
+        s,n=re.subn(pattern,'',s,count=1)
+        if n!=1: raise RuntimeError(f"Panel {name} not found")
+    return s
+edit("NotchContent.qml",notch)
+p=home/".config/quickshell-rice.json"
+cfg=json.loads(p.read_text())
+cfg.update(language="en",notchStyle="island",notchColor="#000000",islandGap=8,
+           reserveSpace=False,showArch=False,showWorkspaces=False,showAppName=False,
+           showTray=False,stageEnabled=False,hoverPreview=False,batteryAllowIdle=False,
+           fontUI="sans-serif",clockSize=17)
+p.write_text(json.dumps(cfg,indent=4)+"\n")
+# Original pywal color structure, scoped to our dashboard (no wallpaper change).
+palette={"special":{"background":"#111820","foreground":"#e8f3fc","cursor":"#9bcfff"},
+         "colors":{f"color{i}":v for i,v in enumerate(["#111820","#de8692","#8fc7b0","#e8c58d","#91c9f6","#b6a8e3","#8ad6e7","#e8f3fc","#53606e","#f2a9b4","#a4d5c1","#f4d6ab","#b2dcff","#d4c7f4","#b9e8ef","#f4f9ff"])},
+         "wallpaper":""}
+(home/".cache/wal/colors.json").write_text(json.dumps(palette))
+print("Original Pocket animation preserved; system integration disabled.")
+POCKET_PATCH
+chmod +x "$stage/runtime/.config/quickshell/scripts/"*.sh
+# Install an independent stable launcher. The actual session's env is preserved.
+cat >"$stage/launcher" <<'LAUNCHER'
+#!/usr/bin/env bash
+set -eu
+root="$HOME/.local/share/robin-pocket/current"
+qml="$root/.config/quickshell/shell.qml"
+state="$HOME/.local/state/robin-pocket"
+mkdir -p "$state"
+export ROBIN_POCKET_HOME="$root"
+ROBIN_POCKET_ICON_FONT="$(fc-list : family 2>/dev/null | tr ',' '\n' | grep -Ei '^JetBrains[[:space:]]*Mono Nerd Font$' | head -1 || true)"
+export ROBIN_POCKET_ICON_FONT
+ipc() { timeout 2s qs -p "$qml" ipc call robinPocket "$@"; }
+exec 9>"$state/start.lock"
+flock 9
+act="${1:-toggle}"
+case "$act" in
+    status) ipc status; exit ;;
+    stop) ipc stop 2>/dev/null || true; exit ;;
+    hide) ipc hide 2>/dev/null || true; exit ;;
+    start|show|toggle) ;;
+    *) echo 'Usage: robin-pocket [start|toggle|show|hide|status|stop]'; exit 2 ;;
+esac
+if ! ipc status >/dev/null 2>&1; then
+    nohup qs -p "$qml" >"$state/dashboard.log" 2>&1 </dev/null 9>&- &
+    for i in {1..60}; do
+        ipc status >/dev/null 2>&1 && break
+        sleep 0.15
+    done
+    if ! ipc status >/dev/null 2>&1; then
+        echo "Pocket dashboard failed to start. See $state/dashboard.log" >&2
+        tail -25 "$state/dashboard.log" >&2
+        exit 1
+    fi
+fi
+[[ "$act" == start ]] || ipc "$act"
+LAUNCHER
+chmod 700 "$stage/launcher"
+# Versioned installation, retain previous version if a smoke test fails.
+version=$(mktemp -d "$base/release-${rev:0:10}.XXXXXX")
+rmdir "$version"
+mv "$stage/runtime" "$version"
+old=$(readlink "$base/current" || true)
+[[ ! -e "$base/current" || -L "$base/current" ]] || { echo "Unexpected install path; stopping"; exit 1; }
+if [[ -x "$launcher" ]]; then "$launcher" stop || true; fi
+ln -sfn "$version" "$base/current.new"
+mv -Tf "$base/current.new" "$base/current"
+install -m 700 "$stage/launcher" "$launcher"
+if ! "$launcher" start; then
+    "$launcher" stop || true
+    if [[ -n "$old" ]]; then ln -sfn "$old" "$base/current"; else unlink "$base/current"; fi
+    echo 'Start test failed: no permanent Hyprland binding was installed.' >&2
+    exit 1
+fi
+# Preserve other bindings: choose first unused key on the live instance.
+hyprctl -j binds >"$stage/binds.json"
+key=$(python3 - "$stage/binds.json" "$state/key" <<'PY'
+import json,sys
+from pathlib import Path
+binds=json.loads(Path(sys.argv[1]).read_text())
+previous=Path(sys.argv[2])
+if previous.exists():
+    last=previous.read_text().strip()
+    if any("robin-pocket toggle" in str(b.get("arg","")) for b in binds):
+        print(last)
+        raise SystemExit
+for mask,name,key in [(64,"SUPER","D"),(65,"SUPER + SHIFT","D"),(68,"SUPER + CTRL","D"),(69,"SUPER + CTRL + SHIFT","D"),(72,"SUPER + ALT","D")]:
+    if not any(int(b.get("modmask",-1))==mask and (str(b.get("key","")).lower()==key.lower() or int(b.get("keycode",0) or 0)==40) for b in binds):
+        print(name+" + "+key)
+        break
+else: raise SystemExit("No spare dashboard key; launch directly with robin-pocket.")
+PY
+)
+# Add only the dedicated source line. Never replace Hyprland's settings.
+backup="$state/hyprland.lua.before-pocket.$(date +%s)"
+cp -p "$conf" "$backup"
+printf '%s\n' "-- Pocket Dots dashboard only." "hl.bind(\"$key\", hl.dsp.exec_cmd(os.getenv(\"HOME\") .. \"/.local/bin/robin-pocket toggle\"))" >"$stage/hook"
+install -m 600 "$stage/hook" "$hook"
+python3 - "$conf" <<'PY'
+import os,sys,tempfile
+from pathlib import Path
+p=Path(sys.argv[1])
+line='-- ROBIN POCKET DASHBOARD (managed)\ndofile(os.getenv("HOME") .. "/.config/hypr/robin-pocket-dashboard.lua")\n'
+s=p.read_text()
+if line not in s:
+    # append against current contents, not an earlier snapshot
+    with p.open("a") as f: f.write("\n"+line)
+PY
+printf '%s\n' "$key" >"$state/key"
+# Apply immediately, also survives next login. Reload not required.
+if ! grep -Fq "robin-pocket toggle" "$stage/binds.json" && ! hyprctl eval "dofile(os.getenv(\"HOME\") .. \"/.config/hypr/robin-pocket-dashboard.lua\")"; then
+    echo 'Binding will be loaded at next login; use robin-pocket toggle now.'
+fi
+"$launcher" show
+echo
+echo "Installed: Pocket Dots dashboard / $key to open or close."
+echo "Existing Waybar, Hyprlock, Hypridle, notification service and lid settings unchanged."
+echo "Logs: $state/dashboard.log"
+echo "Undo: bash $0 uninstall"
