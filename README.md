@@ -27,6 +27,26 @@ Personal Arch Linux / Hyprland desktop configuration.
 
 ## Installation
 
-An installer will be added after the live configuration is imported and verified. Until then, this repository is not a replacement for the working desktop. Never overwrite a live configuration without a backup.
+### Waybar
+
+Run these from the repository root on the Arch laptop:
+
+```sh
+bash scripts/waybar.sh capture
+git status --short
+```
+
+This copies only the existing preview's `config.jsonc` and `style.css` into `config/waybar/`. Logs and other preview artifacts are excluded. An optional source directory may be passed to capture a different version. Review the copied files for personal data, absolute paths and external includes before committing.
+
+After the theme is reviewed:
+
+```sh
+bash scripts/waybar.sh install          # preview changes only
+bash scripts/waybar.sh install --apply  # install, preserving a backup
+```
+
+The installer only writes the two Waybar files. It refuses linked destinations or a competing extensionless config. It does not restart Waybar, edit Hyprland startup bindings or touch Hyprlock, Hypridle, lid-close behavior, or system power configuration. The actual desktop launch and theme must be tested on the laptop.
+
+Other components are not yet imported. Never overwrite a live configuration without a backup.
 
 The current laptop is dual-booted. Do not boot Windows while Arch is hibernated.
