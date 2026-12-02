@@ -163,8 +163,8 @@ ShellRoot {
             height: root.expanded ? root.targetHeight : root.morphHeight
             radius: root.corner
             opacity: root.shellAlpha
-            color: "#0b0d10"
-            border.color: "#30343a"
+            color: "#091727"
+            border.color: "#31516d"
             border.width: 1
             clip: true
             antialiasing: true
@@ -174,9 +174,9 @@ ShellRoot {
                 anchors.centerIn: parent
                 spacing: 6
                 opacity: root.seedAlpha
-                Rectangle { width: 19; height: 2; radius: 1; color: "#777e89"; anchors.verticalCenter: parent.verticalCenter }
-                Rectangle { width: 6; height: 6; radius: 3; color: "#f0f2f5"; anchors.verticalCenter: parent.verticalCenter }
-                Rectangle { width: 19; height: 2; radius: 1; color: "#777e89"; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { width: 19; height: 2; radius: 1; color: "#538bb4"; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { width: 6; height: 6; radius: 3; color: "#9bdcff"; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle { width: 19; height: 2; radius: 1; color: "#538bb4"; anchors.verticalCenter: parent.verticalCenter }
             }
             Item {
                 anchors.fill: parent
@@ -202,54 +202,59 @@ ROBIN_QML
 # Ambxst's own Colors singleton reads this cache JSON.
 cat > "$home/.cache/ambxst/colors.json" <<'ROBIN_COLORS'
 {
-  "sourceColor": "#929caa",
-  "background": "#0b0d10",
-  "surface": "#0b0d10",
-  "surfaceDim": "#0b0d10",
-  "surfaceBright": "#2d3138",
-  "surfaceContainerLowest": "#090a0c",
-  "surfaceContainerLow": "#121418",
-  "surfaceContainer": "#171a1f",
-  "surfaceContainerHigh": "#20242a",
-  "surfaceContainerHighest": "#292d34",
-  "surfaceTint": "#e0e4eb",
-  "surfaceVariant": "#31363e",
-  "primary": "#e0e4eb",
-  "primaryContainer": "#353b44",
-  "primaryFixed": "#f2f4f8",
-  "primaryFixedDim": "#ced5df",
-  "overPrimary": "#101216",
-  "overPrimaryContainer": "#eff2f6",
-  "overPrimaryFixed": "#15171a",
-  "overPrimaryFixedVariant": "#333842",
-  "secondary": "#aab3bf",
-  "secondaryContainer": "#2d333b",
-  "secondaryFixed": "#e1e5ea",
-  "secondaryFixedDim": "#bbc3ce",
-  "overSecondary": "#1c2026",
-  "overSecondaryContainer": "#e4e7ec",
-  "overSecondaryFixed": "#181b20",
-  "overSecondaryFixedVariant": "#353a43",
-  "tertiary": "#a8bbcb",
-  "tertiaryContainer": "#2c3c49",
-  "tertiaryFixed": "#dce7ef",
-  "tertiaryFixedDim": "#a8bdce",
-  "overTertiary": "#19242e",
-  "overTertiaryContainer": "#dce7ef",
-  "overTertiaryFixed": "#17232c",
-  "overTertiaryFixedVariant": "#354754",
-  "overBackground": "#f1f2f4",
-  "overSurface": "#f1f2f4",
-  "overSurfaceVariant": "#b5bbc5",
-  "outline": "#767e89",
-  "outlineVariant": "#333941",
-  "inverseOnSurface": "#22262d",
-  "inversePrimary": "#585f6a",
-  "inverseSurface": "#e6e9ee",
-  "error": "#e58b91",
-  "errorContainer": "#59272e",
-  "overError": "#331719",
-  "overErrorContainer": "#f7dce0"
+  "sourceColor": "#68bff2",
+  "background": "#091727",
+  "surface": "#091727",
+  "surfaceDim": "#091727",
+  "surfaceBright": "#29445d",
+  "surfaceContainerLowest": "#06101d",
+  "surfaceContainerLow": "#102236",
+  "surfaceContainer": "#142c43",
+  "surfaceContainerHigh": "#1c3a52",
+  "surfaceContainerHighest": "#25495f",
+  "surfaceTint": "#91d7ff",
+  "surfaceVariant": "#31506c",
+  "primary": "#91d7ff",
+  "primaryContainer": "#20547a",
+  "primaryFixed": "#d6f1ff",
+  "primaryFixedDim": "#91d7ff",
+  "overPrimary": "#08283d",
+  "overPrimaryContainer": "#d0efff",
+  "overPrimaryFixed": "#071b2d",
+  "overPrimaryFixedVariant": "#1c4c71",
+  "secondary": "#b2dbf5",
+  "secondaryContainer": "#2a4d65",
+  "secondaryFixed": "#e0f1ff",
+  "secondaryFixedDim": "#b2dbf5",
+  "overSecondary": "#173044",
+  "overSecondaryContainer": "#dbf0ff",
+  "overSecondaryFixed": "#0b2133",
+  "overSecondaryFixedVariant": "#2a4a60",
+  "tertiary": "#a7e5f6",
+  "tertiaryContainer": "#25505f",
+  "tertiaryFixed": "#d1f6ff",
+  "tertiaryFixedDim": "#a7e5f6",
+  "overTertiary": "#0e303b",
+  "overTertiaryContainer": "#d1f6ff",
+  "overTertiaryFixed": "#09232b",
+  "overTertiaryFixedVariant": "#25505f",
+  "overBackground": "#eaf6ff",
+  "overSurface": "#eaf6ff",
+  "overSurfaceVariant": "#b0cfe4",
+  "outline": "#6d98b9",
+  "outlineVariant": "#2f4c65",
+  "inverseOnSurface": "#19384f",
+  "inversePrimary": "#21658e",
+  "inverseSurface": "#def0fa",
+  "error": "#ff9ba8",
+  "errorContainer": "#612b3a",
+  "overError": "#3e1521",
+  "overErrorContainer": "#ffdce2",
+  "blue": "#91d7ff",
+  "blueContainer": "#20547a",
+  "overBlue": "#08283d",
+  "overBlueContainer": "#d0efff",
+  "lightBlue": "#91d7ff"
 }
 ROBIN_COLORS
 
