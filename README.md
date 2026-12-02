@@ -2,7 +2,7 @@
 
 Personal Arch Linux / Hyprland desktop configuration.
 
-> Status: bootstrapping from the existing working desktop. The live configurations are not yet imported.
+> Status: Nightline Waybar theme available for preview. The rest of the live desktop configuration is not yet imported.
 
 ## Desktop
 
@@ -29,14 +29,17 @@ Personal Arch Linux / Hyprland desktop configuration.
 
 ### Waybar
 
-Run these from the repository root on the Arch laptop:
+**Nightline** — a compact, graphite-and-violet status bar with line accents, media controls and understated system metrics. [Design mockup](docs/waybar-preview.svg) (illustrative, not a live screenshot).
+
+From the repository root on the Arch laptop:
 
 ```sh
-bash scripts/waybar.sh capture
-git status --short
+bash scripts/waybar.sh preview
 ```
 
-This copies only the existing preview's `config.jsonc` and `style.css` into `config/waybar/`. Logs and other preview artifacts are excluded. An optional source directory may be passed to capture a different version. Review the copied files for personal data, absolute paths and external includes before committing.
+This temporarily toggles the existing Waybar's visibility using its default USR1 action, starts Nightline with explicit configuration paths, and restores the original when you exit with Ctrl+C. It changes no desktop configuration files. The laptop must have Waybar, Rofi, the existing Nerd Font, and PipeWire/WirePlumber for the mute shortcut. The live rendering still requires verification.
+
+To intentionally replace the repository theme with an existing local configuration, use `bash scripts/waybar.sh capture [source-directory]` instead. This copies only `config.jsonc` and `style.css`; review the diff and private paths before committing.
 
 After the theme is reviewed:
 
