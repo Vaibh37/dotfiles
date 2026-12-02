@@ -95,14 +95,18 @@ def top(s):
     s=replace(s,'["launcher", "power", "network", "bluetooth",','["control", "launcher", "power", "network", "bluetooth",')
     a=s.index('    GlobalShortcut { name: "notch"')
     b=s.index('    // ═══════════════════════ la ventana',a)
-    s=s[:a]+'''    IpcHandler {
+    s=s[:a]+'''    property double lastPocketToggle: 0
+    IpcHandler {
         target: "robinPocket"
-        function status(): string { return ShellState.panel; }
+        function status(): string { return ShellState.panel || "closed"; }
         function toggle(): void {
+            const now = Date.now();
+            if (now - root.lastPocketToggle < 300) return;
+            root.lastPocketToggle = now;
             if (ShellState.open) ShellState.closePanel();
             else ShellState.togglePanel("control");
         }
-        function show(): void { if (!ShellState.open) ShellState.togglePanel("control"); }
+        function reveal(): void { if (!ShellState.open) ShellState.togglePanel("control"); }
         function hide(): void { ShellState.closePanel(); }
         function stop(): void { Qt.quit(); }
     }
@@ -114,6 +118,8 @@ def top(s):
     s=replace(s,'mask: win.fsHidden ? nothing : shellRegion','mask: win.fsHidden || !ShellState.open || !win.primary ? nothing : shellRegion')
     s=replace(s,'                Region { item: leftGroup; intersection: Intersection.Combine }\n','')
     s=replace(s,'                Region { item: rightGroup; intersection: Intersection.Combine }\n','')
+    s=replace(s,'active: ShellState.open && root.grabArmed && win.primary','active: false // avoid unintended focus-loss dismissal')
+    s=replace(s,'onCleared: ShellState.closePanel()','onCleared: {}')
     s=replace(s,'IdleInhibitor { window: win; enabled: ShellState.caffeine && win.primary }','// Robin: idle inhibition stays with the existing session manager.')
     s=replace(s,'opacity: 1 - win.fsProg','opacity: (1 - win.fsProg) * summonProgress\n                property real summonProgress: win.primary && ShellState.open ? 1 : 0\n                Behavior on summonProgress { NumberAnimation { duration: ShellState.open ? 140 : 360; easing.type: Easing.OutCubic } }')
     # Do not instantiate a second system tray or the side-bar widgets at all.
@@ -241,6 +247,7 @@ if ! ipc status >/dev/null 2>&1; then
         exit 1
     fi
 fi
+[[ "$act" == show ]] && act=reveal
 [[ "$act" == start ]] || ipc "$act"
 LAUNCHER
 chmod 700 "$stage/launcher"
@@ -295,10 +302,8 @@ if line not in s:
     with p.open("a") as f: f.write("\n"+line)
 PY
 printf '%s\n' "$key" >"$state/key"
-# Apply immediately, also survives next login. Reload not required.
-if ! grep -Fq "robin-pocket toggle" "$stage/binds.json" && ! hyprctl eval "dofile(os.getenv(\"HOME\") .. \"/.config/hypr/robin-pocket-dashboard.lua\")"; then
-    echo 'Binding will be loaded at next login; use robin-pocket toggle now.'
-fi
+# Reload once rather than register a duplicate after an automatic config reload.
+hyprctl reload
 "$launcher" show
 echo
 echo "Installed: Pocket Dots dashboard / $key to open or close."
