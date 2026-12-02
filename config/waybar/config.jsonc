@@ -1,0 +1,83 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 38,
+  "margin-top": 6,
+  "margin-left": 8,
+  "margin-right": 8,
+  "spacing": 0,
+  "fixed-center": true,
+  "modules-left": ["custom/launcher", "hyprland/workspaces", "mpris"],
+  "modules-center": ["clock#date", "clock#time"],
+  "modules-right": ["cpu", "memory", "network", "pulseaudio", "battery", "tray"],
+
+  "custom/launcher": {
+    "format": "▦",
+    "tooltip": false,
+    "on-click": "rofi -show drun"
+  },
+  "hyprland/workspaces": {
+    "format": "{id}",
+    "sort-by": "id",
+    "on-click": "activate",
+    "all-outputs": false
+  },
+  "mpris": {
+    "format": "<span foreground='#c9b4f4'>▶</span>  {title}",
+    "format-paused": "<span foreground='#777383'>Ⅱ</span>  {title}",
+    "format-stopped": "",
+    "title-len": 24,
+    "max-length": 27,
+    "tooltip-format": "{artist} — {title}\nClick: play/pause  ·  Middle: previous  ·  Right: next"
+  },
+  "clock#date": {
+    "format": "{:%a, %d %b}",
+    "tooltip": false
+  },
+  "clock#time": {
+    "format": "{:%H:%M}",
+    "format-alt": "{:%H:%M:%S}",
+    "interval": 1,
+    "tooltip-format": "<tt>{calendar}</tt>"
+  },
+  "cpu": {
+    "interval": 3,
+    "format": "<span foreground='#898693'>CPU</span> {usage}%"
+  },
+  "memory": {
+    "interval": 5,
+    "format": "<span foreground='#898693'>RAM</span> {percentage}%"
+  },
+  "network": {
+    "interval": 5,
+    "format-wifi": "󰤨  {signalStrength}%",
+    "format-ethernet": "󰈀  LAN",
+    "format-disconnected": "󰤮  OFF",
+    "tooltip-format-wifi": "{essid}\nSignal: {signalStrength}%\n{ipaddr}",
+    "tooltip-format-ethernet": "{ifname}\n{ipaddr}"
+  },
+  "pulseaudio": {
+    "format": "{icon}  {volume}%",
+    "format-muted": "󰝟  MUTE",
+    "format-icons": {
+      "default": ["", "", ""]
+    },
+    "scroll-step": 5,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  },
+  "battery": {
+    "interval": 10,
+    "states": {
+      "warning": 20,
+      "critical": 10
+    },
+    "format": "{icon}  {capacity}%",
+    "format-charging": "󰂄  {capacity}%",
+    "format-plugged": "󰚥  {capacity}%",
+    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰂂", "󰁹"]
+  },
+  "tray": {
+    "icon-size": 14,
+    "spacing": 9
+  }
+}
