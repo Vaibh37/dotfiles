@@ -36,6 +36,39 @@ case "${1:-}" in
     printf 'Captured only config.jsonc and style.css in %s\n' "$managed"
     printf '%s\n' 'Review the files for private commands, paths and external includes before committing. No live settings or Git history changed.'
     ;;
+  preview)
+    [[ $# -eq 1 ]] || fail 'Usage: waybar.sh preview'
+    check_source "$managed"
+    command -v waybar >/dev/null || fail 'Waybar is not installed.'
+    mapfile -t running < <(pgrep -x waybar || :)
+    (( ${#running[@]} <= 1 )) || fail 'Multiple Waybar processes are running; preview aborted.'
+    original=""
+    candidate=""
+    restore_bar() {
+      if [[ -n "$candidate" ]]; then
+        kill -TERM "$candidate" 2>/dev/null || :
+        wait "$candidate" 2>/dev/null || :
+        candidate=""
+      fi
+      if [[ -n "$original" ]]; then
+        kill -USR1 "$original" 2>/dev/null || :
+        original=""
+      fi
+    }
+    trap restore_bar EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    if (( ${#running[@]} == 1 )); then
+      # Default Waybar USR1 action toggles visibility, preserving the process.
+      kill -USR1 "${running[0]}"
+      original="${running[0]}"
+    fi
+    printf '%s\n' 'Preview running. Press Ctrl+C in this terminal to restore the previous bar.'
+    waybar -c "$managed/config.jsonc" -s "$managed/style.css" &
+    candidate=$!
+    wait "$candidate"
+    candidate=""
+    ;;
   install)
     [[ $# -le 2 && ( $# -eq 1 || ${2:-} == --apply ) ]] || fail 'Usage: waybar.sh install [--apply]'
     check_source "$managed"
@@ -85,7 +118,7 @@ case "${1:-}" in
     printf '%s\n' 'Waybar was not restarted. Test or reload it separately after confirming its startup command.'
     ;;
   *)
-    printf '%s\n' 'Usage: bash scripts/waybar.sh capture [source-directory]' '       bash scripts/waybar.sh install [--apply]'
+    printf '%s\n' 'Usage: bash scripts/waybar.sh capture [source-directory]' '       bash scripts/waybar.sh preview' '       bash scripts/waybar.sh install [--apply]'
     exit 2
     ;;
 esac
