@@ -1,0 +1,141 @@
+/* NIGHTLINE — one dark surface, restrained violet accents, fine rules. */
+@define-color surface #111015;
+@define-color rule #302d38;
+@define-color ink #efedf2;
+@define-color muted #898693;
+@define-color accent #c9b4f4;
+@define-color alert #efa4b0;
+
+* {
+    font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 500;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+}
+
+window#waybar {
+    background-color: rgba(17, 16, 21, 0.97);
+    color: @ink;
+    border: 1px solid @rule;
+    border-bottom: 1px solid #53465f;
+    border-radius: 7px;
+}
+
+#custom-launcher {
+    color: @accent;
+    font-size: 19px;
+    padding: 0 15px;
+    margin: 8px 0;
+    border-right: 1px solid @rule;
+}
+
+#custom-launcher:hover {
+    color: #ffffff;
+}
+
+#workspaces {
+    padding: 0 8px;
+}
+
+#workspaces button {
+    background-color: transparent;
+    color: @muted;
+    padding: 0 8px;
+    min-width: 16px;
+    margin: 5px 1px;
+    border-bottom: 2px solid transparent;
+    border-radius: 3px;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+#workspaces button.active {
+    background-color: #25202d;
+    color: @accent;
+    border-bottom-color: @accent;
+    font-weight: 700;
+}
+
+#workspaces button.urgent {
+    color: @alert;
+    border-bottom-color: @alert;
+}
+
+#workspaces button:hover {
+    background-color: #242129;
+    color: @ink;
+    box-shadow: none;
+}
+
+#mpris {
+    color: @ink;
+    padding: 0 12px;
+    margin: 8px 0;
+    border-left: 1px solid @rule;
+}
+
+#mpris.paused {
+    color: @muted;
+}
+
+#clock.date {
+    color: @muted;
+    padding: 0 11px;
+}
+
+#clock.time {
+    font-size: 14px;
+    font-weight: 700;
+    color: @ink;
+    padding: 0 12px;
+    margin: 7px 0;
+    border-left: 1px solid @rule;
+}
+
+#cpu, #memory, #network, #pulseaudio, #battery {
+    padding: 0 9px;
+    margin: 8px 0;
+}
+
+#cpu, #network, #battery {
+    border-left: 1px solid @rule;
+    padding-left: 12px;
+}
+
+#pulseaudio {
+    color: @ink;
+}
+
+#network.disconnected, #pulseaudio.muted {
+    color: @muted;
+}
+
+#battery.charging, #battery.plugged {
+    color: @accent;
+}
+
+#battery.warning:not(.charging):not(.plugged) {
+    color: #edc990;
+}
+
+#battery.critical:not(.charging):not(.plugged) {
+    color: @alert;
+}
+
+#tray {
+    padding: 0 12px;
+    margin: 8px 0;
+    border-left: 1px solid @rule;
+}
+
+tooltip {
+    background-color: @surface;
+    border: 1px solid @rule;
+    border-radius: 5px;
+}
+
+tooltip label {
+    color: @ink;
+    padding: 5px;
+}
