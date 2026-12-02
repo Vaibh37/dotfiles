@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="130" viewBox="0 0 1536 130">
+  <defs>
+    <linearGradient id="wall" x2="1" y2="1"><stop stop-color="#191725"/><stop offset="1" stop-color="#111118"/></linearGradient>
+  </defs>
+  <rect width="1536" height="130" fill="url(#wall)"/>
+  <rect x="8.5" y="6.5" width="1519" height="38" rx="7" fill="#111015" stroke="#302d38"/>
+  <path d="M15 44.5H1521" stroke="#53465f"/>
+  <g font-family="JetBrains Mono, DejaVu Sans Mono, monospace" font-size="12" fill="#efedf2">
+    <g stroke="#c9b4f4" stroke-width="1.5" fill="none"><rect x="23" y="18.5" width="14" height="14" rx="1"/><path d="M30 18.5V32.5M23 25.5H37"/></g>
+    <path d="M51 15V36 M232 15V36" stroke="#302d38"/>
+    <rect x="61" y="12" width="32" height="27" rx="3" fill="#25202d"/>
+    <path d="M64 38H90" stroke="#c9b4f4" stroke-width="2"/>
+    <text x="77" y="30" text-anchor="middle" fill="#c9b4f4" font-weight="bold">1</text>
+    <g fill="#898693" text-anchor="middle"><text x="111" y="30">2</text><text x="145" y="30">3</text><text x="179" y="30">4</text><text x="213" y="30">5</text></g>
+    <path d="M247 20L247 31L256 25.5Z" fill="#c9b4f4"/>
+    <text x="266" y="30">After Hours</text>
+    <text x="689" y="30" fill="#898693">Wed, 02 Dec</text>
+    <path d="M780 14V37" stroke="#302d38"/>
+    <text x="793" y="30.5" font-size="14" font-weight="bold">19:42</text>
+    <path d="M1091 15V36M1250 15V36M1380 15V36M1452 15V36" stroke="#302d38"/>
+    <text x="1104" y="30"><tspan fill="#898693">CPU</tspan> 14%</text>
+    <text x="1176" y="30"><tspan fill="#898693">RAM</tspan> 32%</text>
+    <g stroke="#efedf2" stroke-width="1.5" fill="none" stroke-linecap="round"><path d="M1261 23q7-7 14 0m-11 3q4-4 8 0"/><circle cx="1268" cy="30" r=".6" fill="#efedf2"/></g>
+    <text x="1282" y="30">92%</text>
+    <path d="M1323 22H1327L1332 18V32L1327 28H1323ZM1335 22Q1340 25 1335 28" stroke="#efedf2" stroke-width="1.3" stroke-linejoin="round" fill="none"/>
+    <text x="1344" y="30">58%</text>
+    <g fill="none" stroke="#c9b4f4" stroke-width="1.3"><rect x="1390" y="21" width="17" height="9" rx="1"/><path d="M1408 24V27M1396 19L1393 26H1400L1397 32"/></g>
+    <text x="1414" y="30" fill="#c9b4f4">80%</text>
+    <circle cx="1468" cy="25.5" r="5" fill="#91a9df"/><circle cx="1488" cy="25.5" r="5" fill="#8b8498"/><circle cx="1508" cy="25.5" r="5" fill="#b4a2d9"/>
+    <text x="16" y="110" fill="#b2acbc" font-size="10" letter-spacing="1.5">NIGHTLINE / DESIGN MOCKUP</text>
+    <text x="1520" y="110" fill="#898693" font-size="10" text-anchor="end">1536 px logical display · sample values</text>
+  </g>
+</svg>
