@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -eu
+root="$HOME/.local/share/robin-pocket/current"
+qml="$root/.config/quickshell/shell.qml"
+state="$HOME/.local/state/robin-pocket"
+mkdir -p "$state"
+export ROBIN_POCKET_HOME="$root"
+ROBIN_POCKET_ICON_FONT="$(fc-list : family 2>/dev/null | tr ',' '\n' | grep -Ei '^JetBrains[[:space:]]*Mono Nerd Font$' | head -1 || true)"
+export ROBIN_POCKET_ICON_FONT
+ipc() { timeout 2s qs -p "$qml" ipc call robinPocket "$@"; }
+exec 9>"$state/start.lock"
+flock 9
+act="${1:-toggle}"
+case "$act" in
+    status) ipc status; exit ;;
+    stop) ipc stop 2>/dev/null || true; exit ;;
+    hide) ipc hide 2>/dev/null || true; exit ;;
+    start|show|toggle) ;;
+    *) echo 'Usage: robin-pocket [start|toggle|show|hide|status|stop]'; exit 2 ;;
+esac
+if ! ipc status >/dev/null 2>&1; then
+    nohup qs -p "$qml" >"$state/dashboard.log" 2>&1 </dev/null 9>&- &
+    for i in {1..60}; do
+        ipc status >/dev/null 2>&1 && break
+        sleep 0.15
+    done
+    if ! ipc status >/dev/null 2>&1; then
+        echo "Pocket dashboard failed to start. See $state/dashboard.log" >&2
+        tail -25 "$state/dashboard.log" >&2
+        exit 1
+    fi
+fi
+[[ "$act" == show ]] && act=reveal
+[[ "$act" == start ]] || ipc "$act"

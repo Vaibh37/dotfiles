@@ -1,0 +1,31 @@
+{
+    "bandH": 32,
+    "clockSize": 17,
+    "favApps": [
+        "google-chrome",
+        "code",
+        "spotify",
+        "discord"
+    ],
+    "flare": 13,
+    "fontUI": "sans-serif",
+    "hoverDelay": 135,
+    "idleW": 140,
+    "islandGap": 8,
+    "language": "en",
+    "notchColor": "#000000",
+    "notchStyle": "island",
+    "reserveSpace": false,
+    "roundMax": 30,
+    "scrimAlpha": 0,
+    "showAppName": false,
+    "showArch": false,
+    "showBattery": false,
+    "showDate": false,
+    "showTray": false,
+    "showWorkspaces": false,
+    "sideMargin": 16,
+    "stageEnabled": false,
+    "hoverPreview": false,
+    "batteryAllowIdle": false
+}

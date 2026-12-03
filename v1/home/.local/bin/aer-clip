@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/aer-clipboard/shell.qml"
+command -v quickshell >/dev/null 2>&1 && qs=quickshell || qs=qs
+if ! command -v "$qs" >/dev/null 2>&1 || [[ ! -f "$cfg" ]]; then echo "AER Clipboard is not installed correctly." >&2; exit 1; fi
+if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then echo "Run inside Hyprland." >&2; exit 1; fi
+ipc() { timeout 3s "$qs" -p "$cfg" ipc call clipboard "$@"; }
+ready() { [[ "$(ipc ping 2>/dev/null || true)" == *aer-clip-ready* ]]; }
+cmd="${1:-toggle}"
+case "$cmd" in
+ --foreground) exec "$qs" -p "$cfg";;
+ --status) if ready; then echo 'AER Clipboard running'; else echo 'AER Clipboard stopped'; exit 1; fi; exit 0;;
+ --stop) if ready; then ipc stop; fi; exit 0;;
+ hide) if ready; then ipc hide; fi; exit 0;;
+ toggle|show|--daemon|--restart) ;;
+ *) echo 'aer-clip [toggle|show|hide|--daemon|--restart|--stop|--status|--foreground]'; exit 0;;
+esac
+runtime="${XDG_RUNTIME_DIR:-}"
+[[ -d "$runtime" && -O "$runtime" ]] || { echo "Missing user runtime directory." >&2; exit 1; }
+lock="${WAYLAND_DISPLAY//[^a-zA-Z0-9_-]/_}"
+exec 9>"$runtime/aer-clipboard-$lock.lock"
+flock -w 15 9
+if [[ "$cmd" == --restart ]] && ready; then
+  ipc stop || true
+  for i in {1..20}; do ready || break; sleep .1; done
+  if ready; then echo "Previous clipboard instance did not stop." >&2; exit 1; fi
+fi
+if ! ready; then
+  "$qs" -p "$cfg" -n -d 9>&-
+  for i in {1..35}; do ready && break; sleep .12; done
+  ready || { echo "Clipboard did not respond. Try aer-clip --foreground." >&2; exit 1; }
+fi
+case "$cmd" in
+  toggle|show) ipc "$cmd";;
+esac
