@@ -2,89 +2,135 @@
 set -eu
 launch="$HOME/.local/bin/robin-pocket"
 dir="$HOME/.local/share/robin-pocket/current/.config/quickshell"
-
+state="$HOME/.local/state/robin-pocket"
 python3 - "$dir" "$launch" <<'PY'
 from pathlib import Path
-import re, sys
+import sys, shutil, subprocess, time
+import re
 
-def change(s,a,b):
-    if s.count(a)!=1: raise ValueError("Unexpected Pocket source: "+a[:90])
-    return s.replace(a,b,1)
-
-def rx(s,a,b):
-    s,n=re.subn(a,lambda _:b,s,count=1,flags=re.M|re.S)
-    if n!=1: raise ValueError("Unexpected Pocket source: "+a[:90])
+def sub(s, p, new):
+    s,n=re.subn(p,lambda _:new,s,flags=re.M|re.S)
+    if n!=1: raise ValueError("Unexpected Pocket source: "+p[:85])
     return s
 
-def smooth_top(s):
-    if 'property real pocketShift:' not in s: raise ValueError("Cinematic patch missing")
-    s=change(s,'ShellState.open ? 0 : 345','ShellState.open ? 0 : 250')
-    s=change(s,'ShellState.open ? 115 : 190','ShellState.open ? 90 : 130')
-    s=change(s,'ShellState.open ? 0 : -15','ShellState.open ? 0 : -8')
-    s=change(s,'ShellState.open ? 400 : 500','ShellState.open ? 290 : 350')
-    s=change(s,'ShellState.open ? 0 : 150','ShellState.open ? 0 : 80')
-    s=change(s,'ShellState.open ? 460 : 375','ShellState.open ? 365 : 300')
-    s=change(s,'ShellState.open ? 54 : 80','ShellState.open ? 24 : 20')
-    s=change(s,'ShellState.open ? 585 : 340','ShellState.open ? 425 : 290')
-    s=change(s,'easing.overshoot: 1.15','easing.overshoot: 0.35')
-    s=rx(s,r'easing\.overshoot: 1\.3[0]?\b','easing.overshoot: 0.55')
+def top(s):
+    if 'id: pocketDismissArea' not in s: raise ValueError("Outside click fix missing")
+    if 'id: pocketStableContent' in s: return s
+    s=sub(s,r'^                Behavior on summonProgress \{.*?(?=^                // Soft veil)', '''                Behavior on summonProgress {
+                    SequentialAnimation {
+                        PauseAnimation { duration: ShellState.open ? 0 : 190 }
+                        NumberAnimation { duration: ShellState.open ? 90 : 135; easing.type: Easing.OutCubic }
+                    }
+                }
+
+''')
+    s=sub(s,r'property real nw: win\.faceW', 'property real nw: ShellState.open ? win.faceW : Math.min(88, win.faceW)')
+    s=sub(s,r'property real nh: win\.faceH', 'property real nh: ShellState.open ? win.faceH : Math.min(30, win.faceH)')
+    for axis,ti,to,over in [('nw',350,320,0.35),('nh',410,300,0.55)]:
+        s=sub(s,r'^                    Behavior on '+axis+r' \{[^\n]*\}', f'''                    Behavior on {axis} {{
+                        NumberAnimation {{
+                            duration: ShellState.open ? {ti} : {to}
+                            easing.type: ShellState.open ? Easing.OutBack : Easing.InOutCubic
+                            easing.overshoot: {over}
+                        }}
+                    }}''')
     for name,expr in [('fl','notch.fl'),('rb','notch.rb'),('w','notch.nw'),('h','notch.height')]:
-        s=change(s,f'readonly property real {name}: {expr}',f'readonly property real {name}: root.island ? 0 : {expr}')
-    return s
+        s=sub(s,r'readonly property real '+name+r': '+re.escape(expr)+r'(?=\s*\n)', f'readonly property real {name}: root.island ? 0 : {expr}')
+    return sub(s,r'^                    NotchContent \{\n.*?^                    \}', '''                    Item {
+                        x: root.island ? 0 : notch.fl
+                        width: notch.nw
+                        height: notch.height
+                        clip: true
+                        NotchContent {
+                            id: pocketStableContent
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            mode: ShellState.open && win.primary ? win.faceMode : ""
+                            width: Math.max(1, Math.min(1080, win.width))
+                            height: 526
+                            function syncSize() {
+                                if (ShellState.open && win.primary) {
+                                    width = Math.max(1, win.faceW)
+                                    height = Math.max(1, win.faceH - notch.gap)
+                                }
+                            }
+                            Component.onCompleted: syncSize()
+                            Connections {
+                                target: win
+                                function onFaceWChanged() { pocketStableContent.syncSize() }
+                                function onFaceHChanged() { pocketStableContent.syncSize() }
+                                function onPrimaryChanged() { pocketStableContent.syncSize() }
+                            }
+                            Connections {
+                                target: ShellState
+                                function onOpenChanged() { pocketStableContent.syncSize() }
+                            }
+                        }
+                    }''')
 
-def smooth_layer(s):
-    return rx(s,r'^    opacity: active \? 1 : 0\n.*?^    transform: Translate \{ x: layer.slide; y: layer.pocketLift \}','''    // Robin smooth: one animation drives opacity and translation.
-    property real pocketProgress: active ? 1 : 0
+def layer(s):
+    if 'property real pocketProgress:' in s: return s
+    s=sub(s,r'^    visible: opacity > 0\.01$', '    visible: opacity > 0.01\n    enabled: active')
+    return sub(s,r'^    opacity: active \? 1 : 0\n.*?^    transform: Translate \{ x: layer.slide \}', '''    property real pocketProgress: active ? 1 : 0
     Behavior on pocketProgress {
         SequentialAnimation {
-            PauseAnimation { duration: layer.active ? 85 : 0 }
-            NumberAnimation { duration: layer.active ? 190 : 105; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: layer.active ? 75 : 0 }
+            NumberAnimation { duration: layer.active ? 220 : 120; easing.type: Easing.OutCubic }
         }
     }
     opacity: pocketProgress
     scale: 1
-    readonly property real slide: (1-pocketProgress)*origin*8
-    readonly property real pocketLift: (1-pocketProgress)*8
-    transform: Translate { x: layer.slide; y: layer.pocketLift }''')
+    readonly property real slide: (1-pocketProgress)*origin*10
+    transform: Translate { x: layer.slide; y: (1-layer.pocketProgress)*8 }''')
 
-def smooth_control(s):
-    s=rx(s,r'(?:x: \(1\s*-\s*progress\)\s*\*\s*drift;?\s*\n?\s*y: \(1\s*-\s*progress\)\s*\*\s*)34','x: (1-progress)*drift; y: (1-progress)*16')
-    s=change(s,'ShellState.mode === "control" ? 390 : 135','ShellState.mode === "control" ? 235 : 100')
-    s=rx(s,r'(easing\.type: ShellState\.mode === "control" \? Easing\.OutBack : Easing\.OutCubic\s*;?\s*)easing\.overshoot: 1\.05','easing.type: Easing.OutCubic')
-    for old,new in [('delayMs: 105; drift: -26','delayMs: 100; drift: -12'),('delayMs: 165; drift: 0','delayMs: 135; drift: 0'),('delayMs: 235; drift: 26','delayMs: 170; drift: 12')]:
-        s=change(s,old,new)
-    s=rx(s,r'^                    property real ent: ShellState\.mode === "control" \? 1 : 0\n.*?^                    property real pocketPress:', '                    // The column cascade is enough; no nested entrance animation.\n                    property real pocketPress:')
-    s=change(s,'tgMa.pressed ? 0.94 : 1','tgMa.pressed ? 0.97 : 1')
-    s=change(s,'tgMa.pressed ? 85 : 235','tgMa.pressed ? 75 : 150')
-    s=change(s,'tgMa.pressed ? Easing.OutQuad : Easing.OutBack','Easing.OutCubic')
-    s=rx(s,r'^                    scale: \(0\.90\s*\+\s*0\.10\s*\*\s*tg\.ent\)\s*\*\s*pocketPress\n                    transform: Translate \{ y: \(1 - tg\.ent\) \* 12 \}', '                    scale: pocketPress')
-    return s
-import shutil, subprocess
+def control(s):
+    if 'property real pocketPress:' in s: return s
+    return sub(s,r'^                    property real ent: ShellState\.mode === "control" \? 1 : 0\n.*?^                    transform: Translate \{ y: \(1 - tg\.ent\) \* 12 \}', '''                    property real ent: ShellState.mode === "control" ? 1 : 0
+                    Behavior on ent {
+                        SequentialAnimation {
+                            PauseAnimation { duration: ShellState.mode === "control" ? 55 + Math.min(tg.idx, 2)*35 : 0 }
+                            NumberAnimation { duration: ShellState.mode === "control" ? 210 : 100; easing.type: Easing.OutCubic }
+                        }
+                    }
+                    property real pocketPress: tgMa.pressed ? 0.97 : 1
+                    Behavior on pocketPress {
+                        NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
+                    }
+                    scale: pocketPress
+                    transform: Translate { y: (1-tg.ent)*5 }''')
 d=Path(sys.argv[1])
-edits=[("TopShell.qml",smooth_top,"easing.overshoot: 0.35"),
-       ("NotchLayer.qml",smooth_layer,"property real pocketProgress:"),
-       ("ControlPanel.qml",smooth_control,"scale: pocketPress")]
+launch=sys.argv[2]
 pending=[]
-for name,fn,mark in edits:
+for name,fn in [('TopShell.qml',top),('NotchLayer.qml',layer),('ControlPanel.qml',control)]:
     p=d/name
-    s=p.read_text()
-    if mark not in s:
-        pending.append((p,fn(s)))
+    old=p.read_text()
+    new=fn(old)
+    if new!=old: pending.append((p,new))
 if pending:
-    subprocess.run([sys.argv[2],"stop"],check=True)
+    subprocess.run([launch,'stop'],check=True)
+    for _ in range(30):
+        if subprocess.run([launch,'status'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode!=0: break
+        time.sleep(.1)
+    else:
+        raise RuntimeError("Dashboard did not stop; no changes made.")
+    time.sleep(.3)
     for p,new in pending:
-        b=p.with_name(p.name+".before-smooth")
+        b=p.with_name(p.name+'.before-direct-smooth')
         if not b.exists(): shutil.copy2(p,b)
         p.write_text(new)
-print("Robin Pocket Smooth installed.")
+print("Robin Pocket direct smooth installed.")
 PY
-
 if ! "$launch" show; then
-    echo "Restoring previous animation."
-    "$launch" stop || true
-    for name in TopShell NotchLayer ControlPanel; do
-        [ ! -f "$dir/$name.qml.before-smooth" ] || cp -p "$dir/$name.qml.before-smooth" "$dir/$name.qml"
-    done
-    "$launch" show
-    exit 1
+    sleep .6
+    if ! "$launch" show; then
+        echo "Startup failed. Preserving log and restoring last working animation."
+        [ ! -f "$state/dashboard.log" ] || cp -p "$state/dashboard.log" "$state/dashboard.failed-smooth.log"
+        "$launch" stop || true
+        sleep .5
+        for name in TopShell NotchLayer ControlPanel; do
+            [ ! -f "$dir/$name.qml.before-direct-smooth" ] || cp -p "$dir/$name.qml.before-direct-smooth" "$dir/$name.qml"
+        done
+        "$launch" show
+        exit 1
+    fi
 fi
+"$launch" status
