@@ -226,6 +226,170 @@ def notch(s):
         if n!=1: raise RuntimeError(f"Panel {name} not found")
     return s
 edit("NotchContent.qml",notch)
+from pathlib import Path
+import re
+
+def exact(s, old, new):
+    if s.count(old) != 1:
+        raise ValueError("Unexpected Pocket source: " + old[:90])
+    return s.replace(old, new, 1)
+
+def pattern(s, old, new):
+    s, n = re.subn(old, lambda _: new, s, count=1, flags=re.M|re.S)
+    if n != 1:
+        raise ValueError("Unexpected Pocket source: " + old[:90])
+    return s
+
+def cinematic_top(s):
+    if "property real pocketShift:" in s:
+        return s
+    if "id: pocketDismissArea" not in s:
+        raise ValueError("Apply the outside-click patch first.")
+    s = exact(s, "import QtQuick\n", "import QtQuick\nimport QtQml\n")
+    s = pattern(s, r'^                Behavior on summonProgress \{.*?(?=^                // Soft veil)', '''
+                Behavior on summonProgress {
+                    SequentialAnimation {
+                        PauseAnimation { duration: ShellState.open ? 0 : 345 }
+                        NumberAnimation {
+                            duration: ShellState.open ? 115 : 190
+                            easing.type: ShellState.open ? Easing.OutQuad : Easing.InQuad
+                        }
+                    }
+                }
+
+'''.lstrip("\n"))
+    s = exact(s, '''                    y: notch.gap
+
+                    property real nw: win.faceW
+                    property real nh: win.faceH''', '''                    y: notch.gap + pocketShift
+                    property real pocketShift: ShellState.open ? 0 : -15
+                    Behavior on pocketShift {
+                        NumberAnimation { duration: ShellState.open ? 400 : 500; easing.type: Easing.OutCubic }
+                    }
+
+                    property real nw: ShellState.open ? win.faceW : Math.min(88, win.faceW)
+                    property real nh: ShellState.open ? win.faceH : Math.min(30, win.faceH)''')
+    for axis, delay_in, delay_out, dur_in, dur_out, overshoot in (
+        ("nw", 0, 150, 460, 375, 1.15),
+        ("nh", 54, 80, 585, 340, 1.30),
+    ):
+        s = pattern(s, r'^                    Behavior on '+axis+r' \{[^\n]*\}', f'''                    Behavior on {axis} {{
+                        SequentialAnimation {{
+                            PauseAnimation {{ duration: ShellState.open ? {delay_in} : {delay_out} }}
+                            NumberAnimation {{
+                                duration: ShellState.open ? {dur_in} : {dur_out}
+                                easing.type: ShellState.open ? Easing.OutBack : Easing.InOutCubic
+                                easing.overshoot: {overshoot}
+                            }}
+                        }}
+                    }}''')
+    s = pattern(s, r'^                    NotchContent \{\n.*?^                    \}', '''                    Item {
+                        x: root.island ? 0 : notch.fl
+                        width: notch.nw
+                        height: notch.height
+                        clip: true
+                        NotchContent {
+                            id: pocketContent
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            mode: ShellState.open && win.primary ? win.faceMode : ""
+                            width: Math.min(1080, ShellState.maxNotchW)
+                            height: 526
+                            Binding {
+                                target: pocketContent; property: "width"
+                                value: win.faceW
+                                when: ShellState.open && win.primary
+                                restoreMode: Binding.RestoreNone
+                            }
+                            Binding {
+                                target: pocketContent; property: "height"
+                                value: Math.max(1, win.faceH - notch.gap)
+                                when: ShellState.open && win.primary
+                                restoreMode: Binding.RestoreNone
+                            }
+                        }
+                    }''')
+    return s
+
+def cinematic_layer(s):
+    if "property real pocketLift:" in s:
+        return s
+    s = exact(s, '    visible: opacity > 0.01', '    visible: opacity > 0.01\n    enabled: active')
+    s = pattern(s, r'^    opacity: active \? 1 : 0\n.*?^    transform: Translate \{ x: layer.slide \}', '''    opacity: active ? 1 : 0
+    Behavior on opacity {
+        SequentialAnimation {
+            PauseAnimation { duration: layer.active ? 130 : 0 }
+            NumberAnimation { duration: layer.active ? 240 : 135; easing.type: Easing.OutCubic }
+        }
+    }
+
+    scale: active ? 1 : 0.985
+    Behavior on scale {
+        NumberAnimation { duration: layer.active ? 420 : 180; easing.type: Easing.OutCubic }
+    }
+
+    property real slide: active ? 0 : origin * 16
+    property real pocketLift: active ? 0 : 18
+    Behavior on slide {
+        NumberAnimation { duration: layer.active ? 390 : 180; easing.type: Easing.OutCubic }
+    }
+    Behavior on pocketLift {
+        NumberAnimation { duration: layer.active ? 430 : 180; easing.type: Easing.OutCubic }
+    }
+    transform: Translate { x: layer.slide; y: layer.pocketLift }''')
+    return s
+
+def cinematic_control(s):
+    if "component PocketFlight:" in s:
+        return s
+    s = exact(s, "    id: root\n", '''    id: root
+
+    component PocketFlight: Translate {
+        property int delayMs: 0
+        property real drift: 0
+        property real progress: ShellState.mode === "control" ? 1 : 0
+        x: (1 - progress) * drift
+        y: (1 - progress) * 34
+        Behavior on progress {
+            SequentialAnimation {
+                PauseAnimation { duration: ShellState.mode === "control" ? delayMs : 0 }
+                NumberAnimation {
+                    duration: ShellState.mode === "control" ? 390 : 135
+                    easing.type: ShellState.mode === "control" ? Easing.OutBack : Easing.OutCubic
+                    easing.overshoot: 1.05
+                }
+            }
+        }
+    }
+''')
+    for anchor, name, delay, drift in (
+        ("        MediaPanel {", "mediaFlight", 105, -26),
+        ("        ColumnLayout {\n            // maximumWidth", "controlFlight", 165, 0),
+        ("        CalendarPanel {", "calendarFlight", 235, 26),
+    ):
+        parts = anchor.split("\n", 1)
+        replacement = parts[0] + f'''
+            opacity: Math.max(0, Math.min(1, {name}.progress))
+            transform: PocketFlight {{ id: {name}; delayMs: {delay}; drift: {drift} }}'''
+        if len(parts) == 2:
+            replacement += "\n" + parts[1]
+        s = exact(s, anchor, replacement)
+    s = exact(s, 'idx: 7\n', 'idx: 2\n')
+    s = exact(s, 'tg.idx * 32', '180 + tg.idx * 65')
+    s = pattern(s, r'(?<=PauseAnimation \{ duration: ShellState.mode === "control" \? 180 \+ tg.idx \* 65 : 0 \}\n)                            SpringAnimation \{.*?^                            \}', '''                            NumberAnimation {
+                                duration: ShellState.mode === "control" ? 330 : 140
+                                easing.type: ShellState.mode === "control" ? Easing.OutBack : Easing.OutCubic
+                                easing.overshoot: 1.0
+                            }''')
+    s = exact(s, '                    scale: 0.82 + 0.18 * tg.ent', '''                    property real pocketPress: tgMa.pressed ? 0.94 : 1
+                    Behavior on pocketPress {
+                        NumberAnimation { duration: tgMa.pressed ? 85 : 235; easing.type: tgMa.pressed ? Easing.OutQuad : Easing.OutBack }
+                    }
+                    scale: (0.90 + 0.10 * tg.ent) * pocketPress''')
+    return s
+
+edit("TopShell.qml", cinematic_top)
+edit("NotchLayer.qml", cinematic_layer)
+edit("ControlPanel.qml", cinematic_control)
 p=home/".config/quickshell-rice.json"
 cfg=json.loads(p.read_text())
 cfg.update(language="en",notchStyle="island",notchColor="#000000",islandGap=8,
@@ -238,7 +402,7 @@ palette={"special":{"background":"#111820","foreground":"#e8f3fc","cursor":"#9bc
          "colors":{f"color{i}":v for i,v in enumerate(["#111820","#de8692","#8fc7b0","#e8c58d","#91c9f6","#b6a8e3","#8ad6e7","#e8f3fc","#53606e","#f2a9b4","#a4d5c1","#f4d6ab","#b2dcff","#d4c7f4","#b9e8ef","#f4f9ff"])},
          "wallpaper":""}
 (home/".cache/wal/colors.json").write_text(json.dumps(palette))
-print("Original Pocket animation preserved; system integration disabled.")
+print("Pocket Cinematic motion enabled; system integration disabled.")
 POCKET_PATCH
 chmod +x "$stage/runtime/.config/quickshell/scripts/"*.sh
 # Install an independent stable launcher. The actual session's env is preserved.
