@@ -129,8 +129,36 @@ def top(s):
     s=s[:a]+s[b:]
     s=replace(s,'id: bubble\n','id: bubble\n                    enabled: false\n')
     s=replace(s,'opacity: reveal','opacity: 0')
-    # The full surface sits below any existing reserved bar; its masked region
-    # contains only the animated original central island.
+    def swap(old, new):
+        nonlocal s
+        s = replace(s, old, new)
+    swap("anchors { top: true; left: true; right: true }",
+         "anchors { top: true; bottom: true; left: true; right: true }")
+    swap("mask: win.fsHidden || !ShellState.open || !win.primary ? nothing : shellRegion",
+         "mask: win.fsHidden || !ShellState.open || !win.primary ? nothing : pocketDismissRegion")
+    swap("Region { id: nothing; width: 0; height: 0 }",
+         "Region { id: nothing; width: 0; height: 0 }\n            Region { id: pocketDismissRegion; item: pocketDismissArea }")
+    swap("            Item {\n                id: surface", """            MouseArea {
+                id: pocketDismissArea
+                anchors.fill: parent
+                enabled: ShellState.open && win.primary && !win.fsHidden
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                onClicked: ShellState.closePanel()
+            }
+
+            Item {
+                id: surface""")
+    swap("Behavior on summonProgress { NumberAnimation { duration: ShellState.open ? 140 : 360; easing.type: Easing.OutCubic } }",
+         """Behavior on summonProgress {
+                    SequentialAnimation {
+                        PauseAnimation { duration: ShellState.open ? 0 : 150 }
+                        NumberAnimation { duration: ShellState.open ? 230 : 320; easing.type: Easing.OutCubic }
+                    }
+                }""")
+    swap("Behavior on nw { SpringAnimation { spring: Appearance.sprTight; damping: Appearance.dmpTight; epsilon: Appearance.eppPx } }",
+         "Behavior on nw { NumberAnimation { duration: ShellState.open ? 340 : 420; easing.type: Easing.OutCubic } }")
+    swap("Behavior on nh { SpringAnimation { spring: Appearance.sprLoose; damping: Appearance.dmpLoose; epsilon: Appearance.eppPx } }",
+         "Behavior on nh { NumberAnimation { duration: ShellState.open ? 430 : 340; easing.type: Easing.OutCubic } }")
     return s
 edit("TopShell.qml",top)
 def config(s):
