@@ -1,0 +1,28 @@
+add_newline = true
+format = "$directory$git_branch$git_status$python$cmd_duration$line_break$character"
+
+[directory]
+style = "bold"
+truncation_length = 3
+format = "[$path]($style) "
+
+[git_branch]
+symbol = ""
+style = "cyan"
+format = "[$branch]($style) "
+
+[git_status]
+style = "yellow"
+format = '([$all_status$ahead_behind]($style) )'
+
+[python]
+style = "bright-black"
+format = '[py $version( \($virtualenv\))]($style) '
+
+[cmd_duration]
+min_time = 2000
+format = "[$duration]($style) "
+
+[character]
+success_symbol = "[❯](bold #c4b5fd)"
+error_symbol = "[❯](bold #f5a6c8)"

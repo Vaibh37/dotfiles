@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "workflows": [
+    {
+      "id": "chimera",
+      "name": "Chimera",
+      "project": "Chimera",
+      "path": "",
+      "steps": [
+        "editor",
+        "terminal"
+      ],
+      "keywords": [
+        "ml",
+        "pytorch"
+      ]
+    },
+    {
+      "id": "studyos",
+      "name": "StudyOS",
+      "project": "StudyOS",
+      "path": "",
+      "steps": [
+        "editor",
+        "terminal"
+      ],
+      "keywords": [
+        "web"
+      ]
+    },
+    {
+      "id": "tenseicode",
+      "name": "TenseiCode",
+      "project": "TenseiCode",
+      "path": "",
+      "steps": [
+        "editor",
+        "terminal"
+      ],
+      "keywords": [
+        "rust",
+        "python"
+      ]
+    },
+    {
+      "id": "ryu",
+      "name": "Ryū",
+      "project": "Ryū",
+      "path": "",
+      "steps": [
+        "editor",
+        "terminal"
+      ],
+      "keywords": [
+        "rust",
+        "ryu"
+      ]
+    },
+    {
+      "id": "ml-docs",
+      "name": "ML Documentation",
+      "keywords": [
+        "pytorch",
+        "sklearn"
+      ],
+      "icon": "help-browser",
+      "steps": [
+        [
+          "xdg-open",
+          "https://docs.pytorch.org/docs/stable/"
+        ],
+        [
+          "xdg-open",
+          "https://scikit-learn.org/stable/"
+        ]
+      ]
+    }
+  ]
+}

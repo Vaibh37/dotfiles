@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+binary="${XDG_DATA_HOME:-$HOME/.local/share}/robin-moji/robin-moji-bin"
+if [[ "${1:-}" == --float ]]; then
+    pkill -x robin-moji-bin 2>/dev/null || true
+    sleep 0.15
+    export ROBIN_MOJI_FLOAT=1
+    shift
+fi
+# Capture the destination before the overlay can take keyboard focus. Pass the
+# address, class and a media-compatibility flag (no window title is forwarded).
+target="$(timeout 1s hyprctl -j activewindow 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps({"address":d.get("address",""),"class":d.get("class",""),"whatsapp":"whatsapp" in (str(d.get("class",""))+" "+str(d.get("title",""))).lower()}))' 2>/dev/null)" || target="{}"
+export LD_PRELOAD="/usr/lib/libgtk4-layer-shell.so${LD_PRELOAD:+:$LD_PRELOAD}"
+exec "$binary" --width 480 --height 540 --close-on-select --robin-target "$target" "$@"

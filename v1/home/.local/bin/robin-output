@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+selected=$(FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' \
+    fzf --multi --tac --layout=reverse \
+    --prompt='Search › ' \
+    --pointer='❯' --marker='●' \
+    --color='bg:-1,fg:#e4e7f5,bg+:#26324d,fg+:#ffffff,hl:#c4b5fd,hl+:#f5caf2,prompt:#c4b5fd,pointer:#c4b5fd') || exit 0
+
+printf '%s' "$selected" | kitten clipboard --wait-for-completion

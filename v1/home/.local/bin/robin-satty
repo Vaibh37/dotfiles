@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+region=$(slurp -b '#10102080' -c '#A6BAFFFF') || exit 0
+[ -n "$region" ] || exit 0
+
+shot=$(mktemp --suffix=.png)
+trap 'rm -f "$shot"' EXIT
+
+grim -g "$region" "$shot"
+wl-copy --type image/png < "$shot"
+
+satty --filename "$shot" \
+    --fullscreen \
+    --copy-command wl-copy \
+    --actions-on-enter save-to-clipboard,exit \
+    --actions-on-escape exit \
+    --output-filename "$HOME/Pictures/Screenshots/Screenshot-%Y%m%d-%H%M%S.png"

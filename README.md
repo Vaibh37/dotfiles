@@ -1,55 +1,23 @@
-# Dotfiles
+# Robin V1 · Arch Linux dotfiles
 
-Personal Arch Linux / Hyprland desktop configuration.
+Personal barless Hyprland desktop: Robin artwork, a summon-only Pocket dashboard, AER launcher and clipboard, Moji emoji/GIF picker, native compositor motion, Kitty, and Gargantua login.
 
-> Status: Nightline Waybar theme available for preview. The rest of the live desktop configuration is not yet imported.
+**Status:** Robin V1 captured on December 3, 2026. The 149-file source snapshot and package inventories are versioned in [`v1/`](v1/), at capture commit [`2530711`](https://github.com/Vaibh37/dotfiles/commit/253071180bb8adac4c16dab14ff94c53c83b8bec). This is a reviewed source archive, not a ready-to-run reinstall script.
 
-## Desktop
+The separate private local recovery archive contains selected assets, compiled Moji binary, system configuration, and other non-Git files. The capture reported no missing expected paths, with 65 symlink-target warnings and one nonzero diagnostic command pending local review. Do not assume a complete disaster recovery until those are checked and an independent backup is secured.
 
-- Arch Linux with the LTS kernel
-- Hyprland (Lua configuration)
-- Waybar, Kitty, Rofi, Thunar, Dunst, Hyprpaper
-- Hyprlock and Hypridle
-- PipeWire / WirePlumber
-- Grim, Slurp and Cliphist
+- [Complete component inventory and recovery notes](docs/ROBIN-V1.md)
+- [Read-only desktop capture tool](scripts/capture-robin-v1.py)
+- [Earlier preview branch](https://github.com/Vaibh37/dotfiles/tree/robin-summon-preview)
 
-## Principles
+## Archive the working laptop
 
-- Keep the working desktop and existing bindings intact.
-- Use a consistent visual language and maintainable configuration.
-- Import and review user-space configuration before applying changes.
-- Keep credentials, browser profiles, caches, histories and personal data out of Git.
-- Keep machine-specific boot, NVIDIA, storage and hibernation settings separate from user-space dotfiles. Do not install or modify them automatically.
-
-## Inventory
-
-`bash scripts/doctor.sh` reports installed desktop packages, relevant processes, and configuration file paths without reading their contents or changing the system.
-
-## Installation
-
-### Waybar
-
-**Nightline** — a compact, graphite-and-violet status bar with line accents, media controls and understated system metrics. [Design mockup](docs/waybar-preview.svg) (illustrative, not a live screenshot).
-
-From the repository root on the Arch laptop:
+Run from a local checkout of the `robin-v1` branch as the regular desktop user:
 
 ```sh
-bash scripts/waybar.sh preview
+python3 scripts/capture-robin-v1.py
 ```
 
-This temporarily toggles the existing Waybar's visibility using its default USR1 action, starts Nightline with explicit configuration paths, and restores the original when you exit with Ctrl+C. It changes no desktop configuration files. The laptop must have Waybar, Rofi, the existing Nerd Font, and PipeWire/WirePlumber for the mute shortcut. The live rendering still requires verification.
+The utility saves a private recovery archive and a SHA-256 checksum under `~/Robin-backups/`, inventories installed packages and live session state, and produces a review-only source candidate alongside the archive. The optional `--stage` flag refuses to overwrite the existing `v1/` directory. It never modifies the running desktop or commits/pushes files. Review all candidates before publishing any of them, particularly scripts and settings that may contain personal information. Do not commit the raw private archive, notes, clipboard history or credentials.
 
-To intentionally replace the repository theme with an existing local configuration, use `bash scripts/waybar.sh capture [source-directory]` instead. This copies only `config.jsonc` and `style.css`; review the diff and private paths before committing.
-
-After the theme is reviewed:
-
-```sh
-bash scripts/waybar.sh install          # preview changes only
-bash scripts/waybar.sh install --apply  # install, preserving a backup
-```
-
-The installer only writes the two Waybar files. It refuses linked destinations or a competing extensionless config. It does not restart Waybar, edit Hyprland startup bindings or touch Hyprlock, Hypridle, lid-close behavior, or system power configuration. The actual desktop launch and theme must be tested on the laptop.
-
-Other components are not yet imported. Never overwrite a live configuration without a backup.
-
-The current laptop is dual-booted. Do not boot Windows while Arch is hibernated.
+Earlier Waybar and dashboard experiments are retained for historical reference; don't run their installers over the finished V1 system. Keep machine-specific boot, power, NVIDIA, login and authentication changes separate. The laptop is dual-booted: do not boot Windows while Arch is hibernated.

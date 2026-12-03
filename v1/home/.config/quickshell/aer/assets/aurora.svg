@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+<linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#030a16"/><stop offset=".54" stop-color="#0e2038"/><stop offset="1" stop-color="#08111e"/></linearGradient>
+<radialGradient id="ice" cx=".50" cy=".34" r=".66"><stop stop-color="#79c5f3" stop-opacity=".72"/><stop offset=".42" stop-color="#3479b3" stop-opacity=".31"/><stop offset="1" stop-color="#0d243d" stop-opacity="0"/></radialGradient>
+<linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#102c53" stop-opacity=".05"/><stop offset=".38" stop-color="#4c91d4" stop-opacity=".8"/><stop offset=".62" stop-color="#9bdaff" stop-opacity=".78"/><stop offset="1" stop-color="#23446a" stop-opacity=".05"/></linearGradient>
+<linearGradient id="ribbon2" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#25426f" stop-opacity=".2"/><stop offset=".56" stop-color="#61a9e4" stop-opacity=".66"/><stop offset="1" stop-color="#142a40" stop-opacity=".02"/></linearGradient>
+<filter id="blur"><feGaussianBlur stdDeviation="33"/></filter>
+</defs>
+<path fill="url(#base)" d="M0 0h1920v1080H0z"/>
+<ellipse cx="1040" cy="395" rx="1210" ry="820" fill="url(#ice)"/>
+<g filter="url(#blur)">
+<path d="M-170 820C300 990 730 970 1070 650S1620 165 2090 210L2090 415C1590 370 1430 560 1160 800S390 1150 -170 940Z" fill="url(#ribbon)"/>
+<path d="M-140 50C390 320 735 250 1135 120S1790 22 2090 250L2090 440C1690 190 1470 340 1110 450S300 500 -140 145Z" fill="url(#ribbon2)"/>
+</g>
+<path d="M-100 917C406 1110 836 940 1138 665s553-411 892-371" stroke="#8bd1fd" stroke-opacity=".25" stroke-width="2" fill="none"/>
+<path d="M-100 943C406 1136 836 966 1138 691s553-411 892-371" stroke="#79b3dd" stroke-opacity=".10" stroke-width="1.6" fill="none"/>
+<path d="M-120 123C385 366 765 302 1120 175s657-116 930 147" stroke="#c6eaff" stroke-opacity=".18" stroke-width="2" fill="none"/>
+</svg>

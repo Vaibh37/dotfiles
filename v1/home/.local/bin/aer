@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then
+  echo 'aer [toggle|show|hide|--daemon|--stop|--status|--restart|--foreground]'; exit 0
+fi
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/aer/shell.qml"
+command -v quickshell >/dev/null 2>&1 && qs=quickshell || qs=qs
+if ! command -v "$qs" >/dev/null 2>&1; then
+  printf 'AER requires Quickshell. On Arch: sudo pacman -S --needed quickshell\n' >&2; exit 1
+fi
+if [[ ! -f "$cfg" ]]; then echo "AER config missing: $cfg" >&2; exit 1; fi
+if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then echo 'Run AER inside your Hyprland Wayland session.' >&2; exit 1; fi
+ipc() { timeout 3s "$qs" -p "$cfg" ipc call aer "$@"; }
+ready() { [[ "$(ipc ping 2>/dev/null || true)" == *aer-ready* ]]; }
+case "${1:-toggle}" in
+  --foreground) exec "$qs" -p "$cfg";;
+  --stop|stop) if ready; then ipc stop; fi; exit 0;;
+  --status|status) if ready; then echo 'AER running'; else echo 'AER stopped'; exit 1; fi; exit 0;;
+  hide) if ready; then ipc hide; fi; exit 0;;
+  toggle|show|--daemon|--restart) ;;
+  *) echo 'Unknown argument. Run aer --help.' >&2; exit 2;;
+esac
+runtime="${XDG_RUNTIME_DIR:-}"
+if [[ ! -d "$runtime" || ! -O "$runtime" ]]; then echo 'Missing user runtime directory.' >&2; exit 1; fi
+lockname="${WAYLAND_DISPLAY//[^a-zA-Z0-9_-]/_}"
+exec 9>"$runtime/aer-launcher-$lockname.lock"
+flock -w 15 9
+if [[ "${1:-}" == --restart ]] && ready; then
+  ipc stop || true
+  for i in {1..20}; do ready || break; sleep 0.1; done
+  if ready; then echo 'Old AER instance did not stop.' >&2; exit 1; fi
+fi
+if ! ready; then
+  # Close the lock FD before spawning the daemon; it must not inherit the lock.
+  "$qs" -p "$cfg" -n -d 9>&- || { echo 'Quickshell failed to start. Try aer --foreground.' >&2; exit 1; }
+  for i in {1..35}; do ready && break; sleep 0.12; done
+  if ! ready; then echo 'AER did not respond. Run aer --foreground to see QML errors.' >&2; exit 1; fi
+fi
+case "${1:-toggle}" in
+  --daemon|--restart) ;;
+  show) ipc openLauncher;;
+  toggle) ipc toggle;;
+esac
