@@ -13,55 +13,82 @@ def sub(s, p, new):
     if n!=1: raise ValueError("Unexpected Pocket source: "+p[:85])
     return s
 
+def expand(s):
+    if 'id: pocketExpansion' in s:
+        return s
+    if 'id: pocketStableContent' not in s:
+        raise ValueError("The direct smooth patch is required first.")
+    s,n=re.subn(r'^                opacity: \(1 - win\.fsProg\) \* summonProgress\n.*?(?=^                // Soft veil)', '''                opacity: (1 - win.fsProg) * Math.min(1, notch.expansion * 8)
+
+''',s,flags=re.M|re.S)
+    if n!=1: raise ValueError("Cannot locate surface fade.")
+    s,n=re.subn(r'^                    property real nw: .*?(?=^                    readonly property real fl:)', '''                    // One explicit timeline: replay the capsule morph on every summon.
+                    readonly property bool pocketOpen: win.primary && ShellState.open
+                    property bool motionReady: false
+                    property bool requestedOpen: false
+                    property real expansion: 0
+                    property real goalW: 88
+                    property real goalH: 30
+
+                    function smooth(t) {
+                        t = Math.max(0, Math.min(1, t));
+                        return t*t*(3-2*t);
+                    }
+
+                    readonly property real nw: 88 + (goalW-88)*smooth(expansion/0.80)
+                    readonly property real nh: 30 + (goalH-30)*smooth((expansion-0.12)/0.88)
+
+                    Behavior on goalW {
+                        enabled: notch.requestedOpen && notch.expansion >= 0.999
+                        NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on goalH {
+                        enabled: notch.requestedOpen && notch.expansion >= 0.999
+                        NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+                    }
+
+                    function syncExpansion() {
+                        if (!motionReady) return;
+                        if (pocketOpen) {
+                            goalW = Math.max(1, win.faceW);
+                            goalH = Math.max(gap+1, win.faceH);
+                        }
+                        if (requestedOpen === pocketOpen) return;
+                        requestedOpen = pocketOpen;
+                        pocketExpansion.stop();
+                        pocketExpansion.from = expansion;
+                        pocketExpansion.to = requestedOpen ? 1 : 0;
+                        pocketExpansion.duration = Math.max(1, Math.round(
+                            (requestedOpen ? 490 : 330) *
+                            Math.abs(pocketExpansion.to - pocketExpansion.from)));
+                        pocketExpansion.start();
+                    }
+
+                    onPocketOpenChanged: Qt.callLater(syncExpansion)
+                    Component.onCompleted: {
+                        motionReady = true;
+                        Qt.callLater(syncExpansion);
+                    }
+                    Connections {
+                        target: win
+                        function onFaceWChanged() { Qt.callLater(notch.syncExpansion); }
+                        function onFaceHChanged() { Qt.callLater(notch.syncExpansion); }
+                    }
+                    NumberAnimation {
+                        id: pocketExpansion
+                        target: notch
+                        property: "expansion"
+                        easing.type: Easing.Linear
+                    }
+
+''',s, flags=re.M|re.S)
+    if n!=1: raise ValueError("Cannot locate the notch geometry.")
+    return s
+
 def top(s):
     if 'id: pocketDismissArea' not in s: raise ValueError("Outside click fix missing")
-    if 'id: enterFade' not in s:
-        s=sub(s,r'^                property real summonProgress:.*?(?=^                // Soft veil)', '''                readonly property bool pocketSummoned: win.primary && ShellState.open
-                property real summonProgress: 0
-                property bool fadeReady: false
-
-                function updateSummonFade() {
-                    if (!fadeReady) return;
-                    enterFade.stop();
-                    exitFade.stop();
-                    if (pocketSummoned) {
-                        summonProgress = 0;
-                        enterFade.restart();
-                    } else {
-                        exitFade.restart();
-                    }
-                }
-
-                onPocketSummonedChanged: updateSummonFade()
-                Component.onCompleted: {
-                    fadeReady = true;
-                    if (pocketSummoned) updateSummonFade();
-                }
-
-                NumberAnimation {
-                    id: enterFade
-                    target: surface
-                    property: "summonProgress"
-                    from: 0
-                    to: 1
-                    duration: 300
-                    easing.type: Easing.InOutSine
-                }
-
-                SequentialAnimation {
-                    id: exitFade
-                    PauseAnimation { duration: 190 }
-                    NumberAnimation {
-                        target: surface
-                        property: "summonProgress"
-                        to: 0
-                        duration: 135
-                        easing.type: Easing.OutCubic
-                    }
-                }
-
-''')
-    if 'id: pocketStableContent' in s: return s
+    if 'id: pocketExpansion' in s: return s
+    if 'id: pocketStableContent' in s: return expand(s)
     s=sub(s,r'property real nw: win\.faceW', 'property real nw: ShellState.open ? win.faceW : Math.min(88, win.faceW)')
     s=sub(s,r'property real nh: win\.faceH', 'property real nh: ShellState.open ? win.faceH : Math.min(30, win.faceH)')
     for axis,ti,to,over in [('nw',350,320,0.35),('nh',410,300,0.55)]:
@@ -74,7 +101,7 @@ def top(s):
                     }}''')
     for name,expr in [('fl','notch.fl'),('rb','notch.rb'),('w','notch.nw'),('h','notch.height')]:
         s=sub(s,r'readonly property real '+name+r': '+re.escape(expr)+r'(?=\s*\n)', f'readonly property real {name}: root.island ? 0 : {expr}')
-    return sub(s,r'^                    NotchContent \{\n.*?^                    \}', '''                    Item {
+    return expand(sub(s,r'^                    NotchContent \{\n.*?^                    \}', '''                    Item {
                         x: root.island ? 0 : notch.fl
                         width: notch.nw
                         height: notch.height
@@ -103,7 +130,7 @@ def top(s):
                                 function onOpenChanged() { pocketStableContent.syncSize() }
                             }
                         }
-                    }''')
+                    }'''))
 
 def layer(s):
     if 'property real pocketProgress:' in s: return s
