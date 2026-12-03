@@ -19,7 +19,7 @@ def top(s):
     s=sub(s,r'^                Behavior on summonProgress \{.*?(?=^                // Soft veil)', '''                Behavior on summonProgress {
                     SequentialAnimation {
                         PauseAnimation { duration: ShellState.open ? 0 : 190 }
-                        NumberAnimation { duration: ShellState.open ? 90 : 135; easing.type: Easing.OutCubic }
+                        NumberAnimation { duration: ShellState.open ? 300 : 135; easing.type: ShellState.open ? Easing.InOutSine : Easing.OutCubic }
                     }
                 }
 
