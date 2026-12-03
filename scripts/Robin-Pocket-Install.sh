@@ -235,15 +235,53 @@ def sub(s, p, new):
 
 def top(s):
     if 'id: pocketDismissArea' not in s: raise ValueError("Outside click fix missing")
-    if 'id: pocketStableContent' in s: return s
-    s=sub(s,r'^                Behavior on summonProgress \{.*?(?=^                // Soft veil)', '''                Behavior on summonProgress {
-                    SequentialAnimation {
-                        PauseAnimation { duration: ShellState.open ? 0 : 190 }
-                        NumberAnimation { duration: ShellState.open ? 300 : 135; easing.type: ShellState.open ? Easing.InOutSine : Easing.OutCubic }
+    if 'id: enterFade' not in s:
+        s=sub(s,r'^                property real summonProgress:.*?(?=^                // Soft veil)', '''                readonly property bool pocketSummoned: win.primary && ShellState.open
+                property real summonProgress: 0
+                property bool fadeReady: false
+
+                function updateSummonFade() {
+                    if (!fadeReady) return;
+                    enterFade.stop();
+                    exitFade.stop();
+                    if (pocketSummoned) {
+                        summonProgress = 0;
+                        enterFade.restart();
+                    } else {
+                        exitFade.restart();
+                    }
+                }
+
+                onPocketSummonedChanged: updateSummonFade()
+                Component.onCompleted: {
+                    fadeReady = true;
+                    if (pocketSummoned) updateSummonFade();
+                }
+
+                NumberAnimation {
+                    id: enterFade
+                    target: surface
+                    property: "summonProgress"
+                    from: 0
+                    to: 1
+                    duration: 300
+                    easing.type: Easing.InOutSine
+                }
+
+                SequentialAnimation {
+                    id: exitFade
+                    PauseAnimation { duration: 190 }
+                    NumberAnimation {
+                        target: surface
+                        property: "summonProgress"
+                        to: 0
+                        duration: 135
+                        easing.type: Easing.OutCubic
                     }
                 }
 
 ''')
+    if 'id: pocketStableContent' in s: return s
     s=sub(s,r'property real nw: win\.faceW', 'property real nw: ShellState.open ? win.faceW : Math.min(88, win.faceW)')
     s=sub(s,r'property real nh: win\.faceH', 'property real nh: ShellState.open ? win.faceH : Math.min(30, win.faceH)')
     for axis,ti,to,over in [('nw',350,320,0.35),('nh',410,300,0.55)]:
